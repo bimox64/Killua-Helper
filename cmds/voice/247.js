@@ -14,6 +14,7 @@ const {
   StreamType,
   VoiceConnectionStatus,
   entersState,
+  AudioPlayerStatus,
 } = require('@discordjs/voice');
 
 const { Readable } = require('node:stream');
@@ -67,11 +68,12 @@ module.exports = {
       return void message.channel.send(ok('Left voice channel and disabled 24/7.'));
     }
 
-    // Permissions checks
+    // Permissions checks (guild-level)
     const me = message.guild.members.me;
-    if (!me?.permissions.has(PermissionsBitField.Flags.Connect) ||
-        !me?.permissions.has(PermissionsBitField.Flags.Speak)) {
-      return void message.channel.send(err('I need **Connect** and **Speak** permissions in that voice channel.'));
+    if (!me) return;
+    if (!me.permissions.has(PermissionsBitField.Flags.Connect) ||
+        !me.permissions.has(PermissionsBitField.Flags.Speak)) {
+      return void message.channel.send(err('I need **Connect** and **Speak** permissions.'));
     }
 
     // Resolve target voice channel:
@@ -100,6 +102,13 @@ module.exports = {
       return void message.channel.send(err('Join a voice channel first, or specify one: `+247 #voice`'));
     }
 
+    // Channel-specific permissions
+    const permsInChannel = targetChannel.permissionsFor(me);
+    if (!permsInChannel?.has(PermissionsBitField.Flags.Connect) ||
+        !permsInChannel?.has(PermissionsBitField.Flags.Speak)) {
+      return void message.channel.send(err(`I need **Connect** and **Speak** in <#${targetChannel.id}>.`));
+    }
+
     // If already active in the same guild, just move if different channel
     const existing = global.__stayvc.get(message.guild.id);
     if (existing?.connection) {
@@ -117,7 +126,7 @@ module.exports = {
       channelId: targetChannel.id,
       guildId: message.guild.id,
       adapterCreator: message.guild.voiceAdapterCreator,
-      selfDeaf: false, // keep ears open if you want to expand features
+      selfDeaf: true,   // نخلي البوت يتصمّت على القناة
       selfMute: false,
     });
 
@@ -135,9 +144,13 @@ module.exports = {
 
     playSilence();
 
-    // auto-loop silence when idle
-    player.on('idle', () => {
+    // auto-loop silence when idle (الطريقة الصحيحة مع AudioPlayerStatus)
+    player.on(AudioPlayerStatus.Idle, () => {
       playSilence();
+    });
+
+    player.on('error', (e) => {
+      console.error('[247] player error:', e);
     });
 
     // Subscribe connection to player
@@ -169,34 +182,19 @@ module.exports = {
     // Save refs
     global.__stayvc.set(message.guild.id, { connection, player, channelId: targetChannel.id });
 
-    // Notify
-    return void message.channel.send(
-      new ContainerBuilder()
-        .addTextDisplayComponents(
-          new TextDisplayBuilder().setContent(
-            `🔊 **24/7 Enabled**\n` +
-            `• Channel: <#${targetChannel.id}>\n` +
-            `• Reconnect: **ON** (auto)\n\n` +
-            `Use \`+247 off\` to stop.`
-          )
-        )
-        .toJSON
-        ? { flags: MessageFlags.IsComponentsV2, components: [new ContainerBuilder()
-            .addTextDisplayComponents(
-              new TextDisplayBuilder().setContent(
-                `🔊 **24/7 Enabled**\n• Channel: <#${targetChannel.id}>\n• Reconnect: **ON** (auto)\n\nUse \`+247 off\` to stop.`
-              )
-            )] }
-        : {
-            flags: MessageFlags.IsComponentsV2,
-            components: [
-              new ContainerBuilder().addTextDisplayComponents(
-                new TextDisplayBuilder().setContent(
-                  `🔊 **24/7 Enabled**\n• Channel: <#${targetChannel.id}>\n• Reconnect: **ON** (auto)\n\nUse \`+247 off\` to stop.`
-                )
-              ),
-            ],
-          }
+    // Notify (V2 container)
+    const c = new ContainerBuilder().addTextDisplayComponents(
+      new TextDisplayBuilder().setContent(
+        `🔊 **24/7 Enabled**\n` +
+        `• Channel: <#${targetChannel.id}>\n` +
+        `• Reconnect: **ON** (auto)\n\n` +
+        `Use \`+247 off\` to stop.`
+      )
     );
+
+    return void message.channel.send({
+      flags: MessageFlags.IsComponentsV2,
+      components: [c],
+    });
   },
 };
