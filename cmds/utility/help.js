@@ -176,6 +176,9 @@ const helpData = {
       { name: '[prefix]activity [on/off]', value: '→ **Voice activity** - Enable/disable activity features in voice channel (Manage Channels)' },
       { name: '[prefix]cam [on/off]', value: '→ **Voice camera** - Enable/disable camera features in voice channel (Manage Channels)' },
       { name: '[prefix]sb [on/off]', value: '→ **Voice soundboard** - Enable/disable soundboard features in voice channel (Manage Channels)' },
+
+      // ✅ NEW: 24/7 Voice Stay command (added only this line)
+      { name: '[prefix]247 [on/off] [channel]', value: '→ **24/7 Voice Stay** - Keep the bot connected in a voice channel permanently (auto reconnect)' },
     ],
   },
   noprefix: {
@@ -390,4 +393,4 @@ module.exports = {
       }
     });
   },
-}; 
+};
