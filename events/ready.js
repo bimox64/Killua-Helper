@@ -14,7 +14,7 @@ module.exports = {
             activities: [{
                 type: ActivityType.Custom,
                 name: `𝑲𝒊𝒍𝒍𝒖𝒂 ™`,
-                state: `𝐌𝐲  𝐏𝐫𝐞𝐟𝐢𝐱   [ + ]`,
+                state: `+help ・ Killua`,
             }],
         });
 
