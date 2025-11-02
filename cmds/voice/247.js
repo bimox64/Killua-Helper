@@ -17,14 +17,16 @@ const {
   AudioPlayerStatus,
 } = require('@discordjs/voice');
 
-const { Readable } = require('node:stream');
+const { PassThrough } = require('node:stream');
 
-// Simple 20ms opus silent frame
-class Silence extends Readable {
-  _read() {
-    // Opus silence frame
-    this.push(Buffer.from([0xF8, 0xFF, 0xFE]));
-  }
+/** Continuous opus silence (F8 FF FE) every 20ms */
+function createSilenceStream() {
+  const stream = new PassThrough();
+  const frame = Buffer.from([0xF8, 0xFF, 0xFE]); // opus silence frame
+  const interval = setInterval(() => stream.write(frame), 20);
+  stream.once('close', () => clearInterval(interval));
+  stream.once('end', () => clearInterval(interval));
+  return stream;
 }
 
 function ok(desc) {
@@ -41,7 +43,7 @@ function err(desc) {
   return { flags: MessageFlags.IsComponentsV2, components: [c] };
 }
 
-// keep a per-guild reference so connection/player ما يتضربوش بـ GC
+// مرجع لكل سيرفر باش ما يتغاربيج GC
 if (!global.__stayvc) global.__stayvc = new Map();
 
 module.exports = {
@@ -61,14 +63,14 @@ module.exports = {
     if (args[0] && args[0].toLowerCase() === 'off') {
       const current = global.__stayvc.get(message.guild.id);
       try {
-        if (current?.player) current.player.stop(true);
+        current?.player?.stop(true);
         if (current?.connection?.state?.status !== 'destroyed') current?.connection?.destroy();
       } catch (_) {}
       global.__stayvc.delete(message.guild.id);
       return void message.channel.send(ok('Left voice channel and disabled 24/7.'));
     }
 
-    // Permissions checks (guild-level)
+    // Permissions (guild-level)
     const me = message.guild.members.me;
     if (!me) return;
     if (!me.permissions.has(PermissionsBitField.Flags.Connect) ||
@@ -76,15 +78,12 @@ module.exports = {
       return void message.channel.send(err('I need **Connect** and **Speak** permissions.'));
     }
 
-    // Resolve target voice channel:
-    // 1) mention or ID in args, else 2) author’s current voice channel
+    // Resolve target voice channel
     let targetChannel = null;
 
-    // from mentions
     const chMention = message.mentions.channels.first();
-    if (chMention && chMention.isVoiceBased()) targetChannel = chMention;
+    if (chMention?.isVoiceBased()) targetChannel = chMention;
 
-    // from raw id
     if (!targetChannel && args[0] && /^\d{17,19}$/.test(args[0])) {
       try {
         const byId = await message.guild.channels.fetch(args[0]);
@@ -92,7 +91,6 @@ module.exports = {
       } catch (_) {}
     }
 
-    // from member voice
     if (!targetChannel) {
       const userVC = message.member?.voice?.channel;
       if (userVC?.isVoiceBased()) targetChannel = userVC;
@@ -109,51 +107,45 @@ module.exports = {
       return void message.channel.send(err(`I need **Connect** and **Speak** in <#${targetChannel.id}>.`));
     }
 
-    // If already active in the same guild, just move if different channel
+    // If already active, move if different
     const existing = global.__stayvc.get(message.guild.id);
     if (existing?.connection) {
       try {
         if (existing.connection.joinConfig.channelId === targetChannel.id) {
           return void message.channel.send(ok(`Already staying 24/7 in <#${targetChannel.id}>.`));
         }
-        // move to another channel
         existing.connection.destroy();
       } catch (_) {}
     }
 
-    // Create connection
+    // Join connection
     const connection = joinVoiceChannel({
       channelId: targetChannel.id,
       guildId: message.guild.id,
       adapterCreator: message.guild.voiceAdapterCreator,
-      selfDeaf: true,   // نخلي البوت يتصمّت على القناة
+      selfDeaf: true,   // الأفضل يبقى متصمّت
       selfMute: false,
     });
 
-    // Create player with silence loop
+    // Player + continuous silence
     const player = createAudioPlayer({
       behaviors: { noSubscriber: NoSubscriberBehavior.Play },
     });
 
-    const playSilence = () => {
-      const resource = createAudioResource(new Silence(), {
+    const startSilence = () => {
+      const silenceStream = createSilenceStream();
+      const resource = createAudioResource(silenceStream, {
         inputType: StreamType.Opus,
       });
       player.play(resource);
     };
 
-    playSilence();
+    startSilence();
 
-    // auto-loop silence when idle (الطريقة الصحيحة مع AudioPlayerStatus)
-    player.on(AudioPlayerStatus.Idle, () => {
-      playSilence();
-    });
+    // لو وقع idle لأي سبب، رجّع الصمت فوراً
+    player.on(AudioPlayerStatus.Idle, startSilence);
+    player.on('error', (e) => console.error('[247] player error:', e));
 
-    player.on('error', (e) => {
-      console.error('[247] player error:', e);
-    });
-
-    // Subscribe connection to player
     try {
       connection.subscribe(player);
     } catch (e) {
@@ -161,14 +153,13 @@ module.exports = {
       return void message.channel.send(err('Failed to subscribe to audio. I may lack permissions.'));
     }
 
-    // Robust reconnect handling
-    connection.on(VoiceConnectionStatus.Disconnected, async () => {
+    // Reconnect handling
+    connection.on(VoiceConnectionStatus.Disconnected, async (oldState, newState) => {
       try {
         await Promise.race([
           entersState(connection, VoiceConnectionStatus.Signalling, 5_000),
           entersState(connection, VoiceConnectionStatus.Connecting, 5_000),
         ]);
-        // recovered
       } catch {
         try { connection.destroy(); } catch {}
         global.__stayvc.delete(message.guild.id);
@@ -182,7 +173,7 @@ module.exports = {
     // Save refs
     global.__stayvc.set(message.guild.id, { connection, player, channelId: targetChannel.id });
 
-    // Notify (V2 container)
+    // Notify
     const c = new ContainerBuilder().addTextDisplayComponents(
       new TextDisplayBuilder().setContent(
         `🔊 **24/7 Enabled**\n` +
