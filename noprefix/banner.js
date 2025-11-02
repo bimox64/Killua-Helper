@@ -8,7 +8,7 @@ const {
 module.exports = {
   name: 'banner',
   aliases: ['b'],
-  description: 'Displays a user\'s banner in V2 container format.',
+  description: 'Displays the user’s global banner and server banner (each in a separate message).',
   async execute(message, args, client) {
     let user;
 
@@ -25,59 +25,66 @@ module.exports = {
       user = message.author;
     }
 
-    // Fetch user to get banner (user object from cache may not have banner info)
+    // Ensure we have full user (banner may not be in cache)
     try {
       user = await client.users.fetch(user.id, { force: true });
     } catch (error) {
       console.error("Failed to fetch full user info:", error);
-      // fallback to previous user if error
     }
 
-    // User (global) banner
-    const userBannerUrl = user.banner
+    // --- Global (user) banner
+    const globalBannerUrl = user.banner
       ? user.bannerURL({ dynamic: true, size: 4096 })
       : null;
 
-    // NEW: Server (guild) banner
-    let guildBannerUrl = null;
-    if (message.guild && typeof message.guild.bannerURL === 'function') {
+    // --- Server (member) banner
+    let serverBannerUrl = null;
+    if (message.guild) {
       try {
-        guildBannerUrl = message.guild.bannerURL({ size: 4096, dynamic: true }) || null;
+        const member = await message.guild.members.fetch(user.id);
+        if (member && member.banner) {
+          serverBannerUrl = member.bannerURL({ dynamic: true, size: 4096 });
+        }
       } catch (_) {
-        guildBannerUrl = null;
+        // ignore if member not found or no permissions
       }
     }
 
-    // If neither exists, keep same behavior (simple text)
-    if (!userBannerUrl && !guildBannerUrl) {
-      return message.channel.send(`${user.tag} does not have a banner set.${message.guild ? ' (Server has no banner too)' : ''}`);
+    // If nothing exists, send a single notice
+    if (!globalBannerUrl && !serverBannerUrl) {
+      return message.channel.send(`❌ <@${user.id}> has no **global** or **server** banner.`);
     }
 
-    // Title / Description text
-    const lines = [];
-    lines.push(`Banner of <@${user.id}>`);
-    if (message.guild) {
-      lines.push(`• Server Banner: ${guildBannerUrl ? 'available ✅' : 'not set ❌'}`);
+    // --- Send GLOBAL banner (own message)
+    if (globalBannerUrl) {
+      const globalTitle = new TextDisplayBuilder().setContent(
+        `## 🌐 Global Banner\nUser: <@${user.id}>\n\n> **Download:** [PNG](${globalBannerUrl})`
+      );
+      const globalGallery = new MediaGalleryBuilder().addItems(media => media.setURL(globalBannerUrl));
+      const globalContainer = new ContainerBuilder()
+        .addTextDisplayComponents(globalTitle)
+        .addMediaGalleryComponents(globalGallery);
+
+      await message.channel.send({
+        flags: MessageFlags.IsComponentsV2,
+        components: [globalContainer]
+      });
     }
-    lines.push(`• User Banner: ${userBannerUrl ? 'available ✅' : 'not set ❌'}`);
-    lines.push('');
-    if (guildBannerUrl) lines.push(`> Download (Server): [PNG](${guildBannerUrl})`);
-    if (userBannerUrl) lines.push(`> Download (User): [PNG](${userBannerUrl})`);
 
-    const titleText = new TextDisplayBuilder().setContent(lines.join('\n'));
+    // --- Send SERVER banner (own message)
+    if (serverBannerUrl) {
+      const serverTitle = new TextDisplayBuilder().setContent(
+        `## 🏠 Server Banner\nUser: <@${user.id}>\nServer: **${message.guild?.name || 'N/A'}**\n\n> **Download:** [PNG](${serverBannerUrl})`
+      );
+      const serverGallery = new MediaGalleryBuilder().addItems(media => media.setURL(serverBannerUrl));
+      const serverContainer = new ContainerBuilder()
+        .addTextDisplayComponents(serverTitle)
+        .addMediaGalleryComponents(serverGallery);
 
-    // Media gallery: show server then user
-    const mediaGallery = new MediaGalleryBuilder();
-    if (guildBannerUrl) mediaGallery.addItems(media => media.setURL(guildBannerUrl));
-    if (userBannerUrl)  mediaGallery.addItems(media => media.setURL(userBannerUrl));
-
-    const container = new ContainerBuilder()
-      .addTextDisplayComponents(titleText)
-      .addMediaGalleryComponents(mediaGallery);
-
-    await message.channel.send({
-      flags: MessageFlags.IsComponentsV2,
-      components: [container]
-    });
+      await message.channel.send({
+        flags: MessageFlags.IsComponentsV2,
+        components: [serverContainer]
+      });
+    }
   }
 };
