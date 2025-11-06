@@ -23,6 +23,8 @@ async function safeReply(message, content, options = {}) {
   try {
     return await message.reply(content, options);
   } catch (error) {
+    // If reply fails (likely because original message was deleted),
+    // try sending a regular message instead
     try {
       return await message.channel.send(content, options);
     } catch (channelError) {
@@ -35,6 +37,7 @@ async function safeReply(message, content, options = {}) {
 // Utility function for safe interaction replies
 async function safeInteractionReply(interaction, options) {
   try {
+    // Check if interaction has already been replied to or deferred
     if (interaction.replied || interaction.deferred) {
       return await interaction.followUp(options);
     } else {
@@ -42,6 +45,8 @@ async function safeInteractionReply(interaction, options) {
     }
   } catch (error) {
     console.error('❌ Failed to reply to interaction:', error);
+    
+    // Try to send a follow-up message as a last resort
     try {
       if (!interaction.replied && !interaction.deferred) {
         return await interaction.reply({ content: 'An error occurred while processing your command.', ephemeral: true });
@@ -91,7 +96,7 @@ const db = new sqlite3.Database('./database.db', (err) => {
     )`);
     
     // Security Tables
-    db.run(`CREATE TABLE IF NOT EXISTS security_config (server_id TEXT PRIMARY KEY, ban_enabled INTEGER DEFAULT 0, ban_punishment TEXT DEFAULT 'clear_roles', ban_max_violations INTEGER DEFAULT 3, ban_whitelisted_members TEXT DEFAULT '', ban_whitelisted_roles TEXT DEFAULT '', kick_enabled INTEGER DEFAULT 0, kick_punishment TEXT DEFAULT 'clear_roles', kick_max_violations INTEGER DEFAULT 3, kick_whitelisted_members TEXT DEFAULT '', kick_whitelisted_roles TEXT DEFAULT '', channel_create_enabled INTEGER DEFAULT 0, channel_create_punishment TEXT DEFAULT 'clear_roles', channel_create_max_violations INTEGER DEFAULT 3, channel_create_whitelisted_members TEXT DEFAULT '', channel_create_whitelisted_roles TEXT DEFAULT '', role_delete_enabled INTEGER DEFAULT 0, role_delete_punishment TEXT DEFAULT 'clear_roles', role_delete_max_violations INTEGER DEFAULT 3, role_delete_whitelisted_members TEXT DEFAULT '', role_delete_whitelisted_roles TEXT DEFAULT '', addbot_enabled INTEGER DEFAULT 0, addbot_punishment TEXT DEFAULT 'clear_roles', addbot_max_violations INTEGER DEFAULT 3, addbot_whitelisted_members TEXT DEFAULT '', addbot_whitelisted_roles TEXT DEFAULT '', dangerous_role_give_enabled INTEGER DEFAULT 0, dangerous_role_give_punishment TEXT DEFAULT 'clear_roles', dangerous_role_give_max_violations INTEGER DEFAULT 3, dangerous_role_give_whitelisted_members TEXT DEFAULT '', dangerous_role_give_whitelisted_roles TEXT DEFAULT '', change_vanity_enabled INTEGER DEFAULT 0, change_vanity_punishment TEXT DEFAULT 'clear_roles', change_vanity_max_violations INTEGER DEFAULT 3, change_vanity_whitelisted_members TEXT DEFAULT '', change_vanity_whitelisted_roles TEXT DEFAULT '', change_server_name_enabled INTEGER DEFAULT 0, change_server_name_punishment TEXT DEFAULT 'clear_roles', change_server_name_max_violations INTEGER DEFAULT 3, change_server_name_whitelisted_members TEXT DEFAULT '', change_server_name_whitelisted_roles TEXT DEFAULT '', logs_channel TEXT DEFAULT '', created_at DATETIME DEFAULT CURRENT_TIMESTAMP, updated_at DATETIME DEFAULT CURRENT_TIMESTAMP)`);
+    db.run(`CREATE TABLE IF NOT EXISTS security_config (server_id TEXT PRIMARY KEY, ban_enabled INTEGER DEFAULT 0, ban_punishment TEXT DEFAULT 'clear_roles', ban_max_violations INTEGER DEFAULT 3, ban_whitelisted_members TEXT DEFAULT '', ban_whitelisted_roles TEXT DEFAULT '', kick_enabled INTEGER DEFAULT 0, kick_punishment TEXT DEFAULT 'clear_roles', kick_max_violations INTEGER DEFAULT 3, kick_whitelisted_members TEXT DEFAULT '', kick_whitelisted_roles TEXT DEFAULT '', channel_create_enabled INTEGER DEFAULT 0, channel_create_punishment TEXT DEFAULT 'clear_roles', channel_create_max_violations INTEGER DEFAULT 3, channel_create_whitelisted_members TEXT DEFAULT '', channel_create_whitelisted_roles TEXT DEFAULT '', channel_delete_enabled INTEGER DEFAULT 0, channel_delete_punishment TEXT DEFAULT 'clear_roles', channel_delete_max_violations INTEGER DEFAULT 3, channel_delete_whitelisted_members TEXT DEFAULT '', channel_delete_whitelisted_roles TEXT DEFAULT '', role_create_enabled INTEGER DEFAULT 0, role_create_punishment TEXT DEFAULT 'clear_roles', role_create_max_violations INTEGER DEFAULT 3, role_create_whitelisted_members TEXT DEFAULT '', role_create_whitelisted_roles TEXT DEFAULT '', role_delete_enabled INTEGER DEFAULT 0, role_delete_punishment TEXT DEFAULT 'clear_roles', role_delete_max_violations INTEGER DEFAULT 3, role_delete_whitelisted_members TEXT DEFAULT '', role_delete_whitelisted_roles TEXT DEFAULT '', addbot_enabled INTEGER DEFAULT 0, addbot_punishment TEXT DEFAULT 'clear_roles', addbot_max_violations INTEGER DEFAULT 3, addbot_whitelisted_members TEXT DEFAULT '', addbot_whitelisted_roles TEXT DEFAULT '', dangerous_role_give_enabled INTEGER DEFAULT 0, dangerous_role_give_punishment TEXT DEFAULT 'clear_roles', dangerous_role_give_max_violations INTEGER DEFAULT 3, dangerous_role_give_whitelisted_members TEXT DEFAULT '', dangerous_role_give_whitelisted_roles TEXT DEFAULT '', change_vanity_enabled INTEGER DEFAULT 0, change_vanity_punishment TEXT DEFAULT 'clear_roles', change_vanity_max_violations INTEGER DEFAULT 3, change_vanity_whitelisted_members TEXT DEFAULT '', change_vanity_whitelisted_roles TEXT DEFAULT '', change_server_name_enabled INTEGER DEFAULT 0, change_server_name_punishment TEXT DEFAULT 'clear_roles', change_server_name_max_violations INTEGER DEFAULT 3, change_server_name_whitelisted_members TEXT DEFAULT '', change_server_name_whitelisted_roles TEXT DEFAULT '', logs_channel TEXT DEFAULT '', created_at DATETIME DEFAULT CURRENT_TIMESTAMP, updated_at DATETIME DEFAULT CURRENT_TIMESTAMP)`);
     db.run(`CREATE TABLE IF NOT EXISTS security_violations (server_id TEXT NOT NULL, user_id TEXT NOT NULL, violation_type TEXT NOT NULL, violation_count INTEGER DEFAULT 0, last_violation DATETIME DEFAULT CURRENT_TIMESTAMP, created_at DATETIME DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (server_id, user_id, violation_type))`);
 
     // Check and add log_channel_id to security_config if it doesn't exist
@@ -128,52 +133,52 @@ client.noPrefixCommands = new Collection();
 
 // Load Prefix Commands
 function loadCommands(dir) {
-  const commandFiles = fs.readdirSync(dir, { withFileTypes: true });
-  for (const file of commandFiles) {
-    const fullPath = path.join(dir, file.name);
-    if (file.isDirectory()) {
-      loadCommands(fullPath);
-    } else if (file.name.endsWith('.js')) {
-      try {
-        const command = require(path.resolve(fullPath));
-        if (command.name && command.execute) {
-          client.commands.set(command.name, command);
-          console.log(`📥 Loaded prefix command: ${command.name}`);
+    const commandFiles = fs.readdirSync(dir, { withFileTypes: true });
+    for (const file of commandFiles) {
+        const fullPath = path.join(dir, file.name);
+        if (file.isDirectory()) {
+            loadCommands(fullPath);
+        } else if (file.name.endsWith('.js')) {
+            try {
+                const command = require(path.resolve(fullPath));
+                if (command.name && command.execute) {
+                    client.commands.set(command.name, command);
+                    console.log(`📥 Loaded prefix command: ${command.name}`);
+                }
+            } catch (e) {
+                console.error(`❌ Failed to load prefix command ${file.name}:`, e);
+            }
         }
-      } catch (e) {
-        console.error(`❌ Failed to load prefix command ${file.name}:`, e);
-      }
     }
-  }
 }
 loadCommands('./cmds');
 
 // Load No-Prefix Commands
 function loadNoPrefixCommands(dir) {
-  const commandFiles = fs.readdirSync(dir, { withFileTypes: true });
-  for (const file of commandFiles) {
-    const fullPath = path.join(dir, file.name);
-    if (file.isDirectory()) {
-      loadNoPrefixCommands(fullPath);
-    } else if (file.name.endsWith('.js')) {
-      try {
-        const command = require(path.resolve(fullPath));
-        if (command.name && command.execute) {
-          client.noPrefixCommands.set(command.name, command);
-          console.log(`🔄 Loaded no-prefix command: ${command.name}`);
-          
-          // Also register aliases
-          if (command.aliases && command.aliases.length > 0) {
-            command.aliases.forEach(alias => {
-              client.noPrefixCommands.set(alias, command);
-            });
-          }
+    const commandFiles = fs.readdirSync(dir, { withFileTypes: true });
+    for (const file of commandFiles) {
+        const fullPath = path.join(dir, file.name);
+        if (file.isDirectory()) {
+            loadNoPrefixCommands(fullPath);
+        } else if (file.name.endsWith('.js')) {
+            try {
+                const command = require(path.resolve(fullPath));
+                if (command.name && command.execute) {
+                    client.noPrefixCommands.set(command.name, command);
+                    console.log(`🔄 Loaded no-prefix command: ${command.name}`);
+                    
+                    // Also register aliases
+                    if (command.aliases && command.aliases.length > 0) {
+                        command.aliases.forEach(alias => {
+                            client.noPrefixCommands.set(alias, command);
+                        });
+                    }
+                }
+            } catch (e) {
+                console.error(`❌ Failed to load no-prefix command ${file.name}:`, e);
+            }
         }
-      } catch (e) {
-        console.error(`❌ Failed to load no-prefix command ${file.name}:`, e);
-      }
     }
-  }
 }
 loadNoPrefixCommands('./noprefix');
 
@@ -181,32 +186,42 @@ loadNoPrefixCommands('./noprefix');
 const slashCommands = [];
 const slashFiles = fs.readdirSync('./slash').filter(file => file.endsWith('.js'));
 for (const file of slashFiles) {
-  try {
-    const command = require(`./slash/${file}`);
-    if (command.data && command.execute) {
-      client.slashCommands.set(command.data.name, command);
-      slashCommands.push(command.data.toJSON());
-      console.log(`⚡ Loaded slash command: ${command.data.name}`);
+    try {
+        const command = require(`./slash/${file}`);
+        if (command.data && command.execute) {
+            client.slashCommands.set(command.data.name, command);
+            slashCommands.push(command.data.toJSON());
+            console.log(`⚡ Loaded slash command: ${command.data.name}`);
+        }
+    } catch (e) {
+        console.error(`❌ Failed to load slash command ${file}:`, e);
     }
-  } catch (e) {
-    console.error(`❌ Failed to load slash command ${file}:`, e);
-  }
 }
 
-// --- Register slash commands (GLOBAL for all guilds) ---
+// --- Register slash commands (global or per guild) ---
 const rest = new REST({ version: '10' }).setToken(process.env.DISCORD_TOKEN);
+
 (async () => {
   try {
-    console.log('🚀 Registering GLOBAL application (/) commands...');
-    await rest.put(
-      Routes.applicationCommands(process.env.CLIENT_ID),
-      { body: slashCommands }
-    );
-    console.log('✅ Global commands updated');
+    console.log('🚀 Registering application (/) commands...');
+    if (process.env.GUILD_ID) {
+      await rest.put(
+        Routes.applicationGuildCommands(process.env.CLIENT_ID, process.env.GUILD_ID),
+        { body: slashCommands }
+      );
+      console.log(`✅ Guild commands updated for guild ${process.env.GUILD_ID}`);
+    } else {
+      await rest.put(
+        Routes.applicationCommands(process.env.CLIENT_ID),
+        { body: slashCommands }
+      );
+      console.log('✅ Global commands updated');
+    }
   } catch (err) {
     console.error('❌ Failed to register slash commands:', err);
   }
 })();
+
 
 // Helper function for warning roles
 function getWarningRole(settings, level) {
@@ -224,7 +239,7 @@ global.getWarningRole = getWarningRole;
 // Helper function to check moderation limits
 async function checkModerationLimit(guildId, moderatorId, actionType, db) {
   return new Promise((resolve) => {
-    const today = new Date().toISOString().split('T')[0];
+    const today = new Date().toISOString().split('T')[0]; // YYYY-MM-DD format
     
     db.get(
       'SELECT action_count FROM moderation_limits WHERE guild_id = ? AND moderator_id = ? AND action_type = ? AND action_date = ?',
@@ -232,7 +247,7 @@ async function checkModerationLimit(guildId, moderatorId, actionType, db) {
       (err, row) => {
         if (err) {
           console.error('Error checking moderation limit:', err);
-          resolve({ canProceed: true, currentCount: 0, remaining: 4 });
+          resolve({ canProceed: true, currentCount: 0, remaining: 4 }); // Allow if error
         } else {
           const currentCount = row ? row.action_count : 0;
           const canProceed = currentCount < 4;
@@ -275,8 +290,8 @@ client.on('interactionCreate', async (interaction) => {
   if (!command) return;
 
   try {
-    // ✅ الترتيب الصحيح: (interaction, client, db)
-    await command.execute(interaction, client, db);
+    // ✅ إصلاح: نخلي الترتيب موحد (interaction, client, db)
+    await command.execute(interaction, db, client);
   } catch (error) {
     console.error(`⚠️ Slash command error:`, error);
     await safeInteractionReply(interaction, { content: 'Error executing command', ephemeral: true });
@@ -284,55 +299,57 @@ client.on('interactionCreate', async (interaction) => {
 });
 
 client.on('messageCreate', async (message) => {
-  if (message.author.bot) return;
+    if (message.author.bot) return;
 
-  // Get server-specific prefix
-  const serverPrefix = message.guild ? await getServerPrefix(message.guild.id) : PREFIX;
+    // Get server-specific prefix
+    const serverPrefix = message.guild ? await getServerPrefix(message.guild.id) : PREFIX;
 
-  const args = message.content.trim().split(/ +/);
-  const commandName = args.shift().toLowerCase();
+    const args = message.content.trim().split(/ +/);
+    const commandName = args.shift().toLowerCase();
 
-  // Handle no-prefix commands
-  const noPrefixCommand = client.noPrefixCommands.get(commandName);
-  if (noPrefixCommand) {
+    // Handle no-prefix commands
+    const noPrefixCommand = client.noPrefixCommands.get(commandName);
+    if (noPrefixCommand) {
+        try {
+            await noPrefixCommand.execute(message, args, client, db);
+            return; // Command executed, stop processing.
+        } catch (error) {
+            console.error(`⚠️ No-prefix command error:`, error);
+            await safeReply(message, 'There was an error executing that command.');
+        }
+    }
+
+    // Handle prefix commands with dynamic prefix
+    if (!message.content.startsWith(serverPrefix)) return;
+  
+    const prefixArgs = message.content.slice(serverPrefix.length).trim().split(/ +/);
+    const prefixCommandName = prefixArgs.shift().toLowerCase();
+  
+    const command =
+      client.commands.get(prefixCommandName) ||
+      [...client.commands.values()].find(
+        (cmd) => cmd.aliases && cmd.aliases.includes(prefixCommandName)
+      );
+  
+    if (!command) return;
+
+    // 🔒 Check if command is disabled in this guild
+    if (message.guild) {
+      const isDisabled = await isCommandDisabled(message.guild.id, command.name);
+      if (isDisabled) {
+        return await safeReply(message, '✗ This command is disabled in this server.');
+      }
+    }
+  
     try {
-      await noPrefixCommand.execute(message, args, client, db);
-      return; // Command executed, stop processing.
+      await command.execute(message, prefixArgs, client, db);
     } catch (error) {
-      console.error(`⚠️ No-prefix command error:`, error);
+      console.error(`⚠️ Prefix command error:`, error);
       await safeReply(message, 'There was an error executing that command.');
     }
-  }
-
-  // Handle prefix commands with dynamic prefix
-  if (!message.content.startsWith(serverPrefix)) return;
-
-  const prefixArgs = message.content.slice(serverPrefix.length).trim().split(/ +/);
-  const prefixCommandName = prefixArgs.shift().toLowerCase();
-
-  const command =
-    client.commands.get(prefixCommandName) ||
-    [...client.commands.values()].find(
-      (cmd) => cmd.aliases && cmd.aliases.includes(prefixCommandName)
-    );
-
-  if (!command) return;
-
-  // 🔒 Check if command is disabled in this guild
-  if (message.guild) {
-    const isDisabled = await isCommandDisabled(message.guild.id, command.name);
-    if (isDisabled) {
-      return await safeReply(message, '✗ This command is disabled in this server.');
-    }
-  }
-
-  try {
-    await command.execute(message, prefixArgs, client, db);
-  } catch (error) {
-    console.error(`⚠️ Prefix command error:`, error);
-    await safeReply(message, 'There was an error executing that command.');
-  }
 });
+  
+  
 
 // 🔒 Command checking functions
 async function isCommandDisabled(guildId, commandName) {
@@ -409,6 +426,7 @@ client.on('guildMemberAdd', async (member) => {
   console.log(`👤 Member joined: ${member.user.tag} (${member.user.bot ? 'BOT' : 'USER'}) in ${member.guild.name}`);
   
   try {
+    // Check if anti-bot is enabled for this guild
     db.get(
       'SELECT enabled, logs_channel FROM antibot_settings WHERE guild_id = ?',
       [member.guild.id],
@@ -424,32 +442,45 @@ client.on('guildMemberAdd', async (member) => {
           return; // Anti-bot is disabled
         }
 
+        // Check if the new member is a bot
         if (member.user.bot) {
           console.log(`🤖 Bot detected in ${member.guild.name}: ${member.user.tag}`);
 
+          // Kick the bot immediately
           try {
             await member.kick('Anti-bot protection: Bot account detected');
             console.log(`✅ Kicked bot ${member.user.tag} from ${member.guild.name}`);
 
+            // Try to get audit logs to find bot adder
             let botAdder = null;
             try {
-              const auditLogs = await member.guild.fetchAuditLogs({ limit: 20 });
+              const auditLogs = await member.guild.fetchAuditLogs({
+                limit: 20,
+              });
+
               console.log(`📋 Found ${auditLogs.entries.size} audit log entries`);
+
+              // Look for the person who added the bot (before the bot was kicked)
+              console.log(`🔍 Looking for bot adder in audit logs...`);
+              console.log(`🎯 Bot ID we're looking for: ${member.user.id}`);
               
               for (const [key, entry] of auditLogs.entries) {
                 console.log(`📝 Entry ${key}: Action=${entry.action}, Target=${entry.target?.id}, Executor=${entry.executor?.tag} (${entry.executor?.bot ? 'BOT' : 'HUMAN'})`);
                 
+                // Skip if this is the bot's own kick action
                 if (entry.target?.id === member.user.id && entry.action === 'MEMBER_REMOVE') {
                   console.log(`⏭️ Skipping bot's own kick action`);
                   continue;
                 }
                 
+                // Look for any action related to our bot by a human
                 if (entry.target?.id === member.user.id && entry.executor && !entry.executor.bot) {
                   botAdder = entry.executor;
                   console.log(`✅ Found bot adder: ${botAdder.tag} (action: ${entry.action})`);
                   break;
                 }
                 
+                // Also look for any MEMBER_ADD action by a human (in case target ID doesn't match)
                 if (entry.action === 'MEMBER_ADD' && entry.executor && !entry.executor.bot) {
                   console.log(`🔍 Found MEMBER_ADD by human: ${entry.executor.tag}, but target is: ${entry.target?.id}`);
                   if (!botAdder) {
@@ -466,6 +497,7 @@ client.on('guildMemberAdd', async (member) => {
               console.log(`⚠️ Could not fetch audit logs: ${auditError.message}`);
             }
 
+            // Remove roles from the bot adder if found
             let rolesRemoved = 0;
             let rolesFailed = 0;
             let rolesSkipped = 0;
@@ -479,6 +511,7 @@ client.on('guildMemberAdd', async (member) => {
                   const rolesToRemove = allRoles.filter(role => role.editable);
                   const rolesNotEditable = allRoles.filter(role => !role.editable);
 
+                  // Remove editable roles
                   for (const [roleId, role] of rolesToRemove) {
                     try {
                       await botAdderMember.roles.remove(role, 'Anti-bot protection: Removed role for adding bot');
@@ -490,6 +523,7 @@ client.on('guildMemberAdd', async (member) => {
                     }
                   }
 
+                  // Count non-editable roles
                   rolesSkipped = rolesNotEditable.size;
                   if (rolesSkipped > 0) {
                     console.log(`⚠️ Skipped ${rolesSkipped} non-editable roles from ${botAdder.tag}`);
@@ -500,18 +534,39 @@ client.on('guildMemberAdd', async (member) => {
               }
             }
 
+            // Send log message if logs channel is set
             if (row.logs_channel) {
               try {
                 const logsChannel = await member.guild.channels.fetch(row.logs_channel);
                 if (logsChannel) {
-                  const { TextDisplayBuilder, ContainerBuilder, MessageFlags } = require('discord.js');
+                  let roleStatus = 'None';
+                  if (botAdder && botAdder.id !== member.guild.ownerId) {
+                    if (rolesRemoved > 0 && rolesSkipped === 0 && rolesFailed === 0) {
+                      roleStatus = `Removed ${rolesRemoved} roles`;
+                    } else if (rolesRemoved > 0) {
+                      roleStatus = `Removed ${rolesRemoved} roles, ${rolesFailed} failed, ${rolesSkipped} skipped (can't edit)`;
+                    } else if (rolesSkipped > 0) {
+                      roleStatus = `${rolesSkipped} roles skipped (can't edit)`;
+                    } else if (rolesFailed > 0) {
+                      roleStatus = `${rolesFailed} roles failed to remove`;
+                    } else {
+                      roleStatus = 'No roles to remove';
+                    }
+                  } else if (botAdder && botAdder.id === member.guild.ownerId) {
+                    roleStatus = 'Server owner (protected)';
+                  } else {
+                    roleStatus = 'Unknown adder';
+                  }
+
                   const logText = new TextDisplayBuilder().setContent(
                     `🤖 **Bot Detection & Action Taken**\n\n` +
                     `**Bot:** ${member.user.tag} (${member.user.id})\n` +
                     `**Action:** Kicked\n` +
                     `**Bot Adder:** ${botAdder ? `${botAdder.tag} (${botAdder.id})` : 'Unknown'}\n` +
+                    `**Role Action:** ${roleStatus}\n` +
                     `**Time:** <t:${Math.floor(Date.now() / 1000)}:F>`
                   );
+
                   const container = new ContainerBuilder().addTextDisplayComponents(logText);
                   await logsChannel.send({ flags: MessageFlags.IsComponentsV2, components: [container] });
                 }
@@ -540,7 +595,7 @@ for (const file of eventFiles) {
       console.warn(`⚠️ Skipping non-event file: ${file}`);
       continue;
     }
-    // ✅ ما زال كنمرّر db فقط كآخر معامل — client كيجي فـ args ديال الحدث
+    // ✅ إصلاح: ما ندوزوش client مرّتين، غير db كمُعامل إضافي
     if (event.once) {
       client.once(event.name, (...args) => event.execute(...args, db));
     } else {
@@ -551,6 +606,7 @@ for (const file of eventFiles) {
     console.error(`❌ Failed loading event ${file}:`, e.message);
   }
 }
+
 
 // Login
 client.login(process.env.DISCORD_TOKEN);
