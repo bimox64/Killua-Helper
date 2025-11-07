@@ -36,7 +36,7 @@ module.exports = {
           { name: "Moderator", value: `${message.author}`, inline: true },
           { name: "Status", value: "Unlocked <:unlock:1435739524549574697>", inline: true }
         )
-        .setFooter({ text: "This message will auto-delete after 8 seconds." })
+        .setFooter({ text: "L'CORNICHE" })
         .setTimestamp();
 
       // Send message and auto-delete after 8 seconds
