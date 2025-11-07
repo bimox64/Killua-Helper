@@ -92,6 +92,21 @@ const helpData = {
       { name: '/setlogchannel', value: '→ Set general logging channel for server' },
     ],
   },
+
+  // 🆕 NEW CATEGORY: Automation (Autoreply slash commands)
+  automation: {
+    label: 'Automation',
+    emoji: '🤖',
+    description: 'Autoreplies and chat automations (slash commands)',
+    color: '•',
+    commands: [
+      { name: '/autoreply add', value: '→ Add a new automatic reply (trigger, response, match type, case sensitivity)' },
+      { name: '/autoreply remove [id]', value: '→ Remove an existing autoreply by its ID' },
+      { name: '/autoreply list', value: '→ List all autoreplies with IDs and settings' },
+      { name: '/autoreply toggle [on/off]', value: '→ Enable or disable all autoreplies' },
+    ],
+  },
+
   verification: {
     label: 'Verification',
     emoji: '✓',
@@ -176,8 +191,7 @@ const helpData = {
       { name: '[prefix]activity [on/off]', value: '→ **Voice activity** - Enable/disable activity features in voice channel (Manage Channels)' },
       { name: '[prefix]cam [on/off]', value: '→ **Voice camera** - Enable/disable camera features in voice channel (Manage Channels)' },
       { name: '[prefix]sb [on/off]', value: '→ **Voice soundboard** - Enable/disable soundboard features in voice channel (Manage Channels)' },
-
-      // ✅ NEW: 24/7 Voice Stay command (added only this line)
+      // 24/7
       { name: '[prefix]247 [on/off] [channel]', value: '→ **24/7 Voice Stay** - Keep the bot connected in a voice channel permanently (auto reconnect)' },
     ],
   },
