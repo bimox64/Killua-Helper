@@ -209,6 +209,16 @@ const helpData = {
       { name: 'userinfo [user]', value: '→ Alias for user command' },
       { name: 'u [user]', value: '→ Short alias for user command' },
       { name: 'ms77 [amount]', value: '→ Bulk delete messages (Admin/Manage Messages only)' },
+
+      // 🆕 Added noprefix utilities you requested
+      { name: 'aji [@user|userID]', value: '→ Move a specific user to your current voice channel' },
+      { name: 'sir [@user|userID] [#voice|channelID]', value: '→ Move a specific user to a specific voice channel' },
+      { name: 'ajiw [#voice|channelID]', value: '→ Move **all members** from your voice to the target channel (moveall)' },
+      { name: 'tb3oni [#voice|channelID]', value: '→ Move **all members with you** to the target voice channel' },
+      { name: 'skto', value: '→ Mute **everyone** in your current voice channel (muteall)' },
+      { name: 'hadro', value: '→ Unmute **everyone** in your current voice channel (unmuteall)' },
+      { name: 'sed', value: '→ Close/Lock the current text channel (auto-delete bot reply in 8s)' },
+      { name: '7el', value: '→ Open/Unlock the current text channel (auto-delete bot reply in 8s)' },
     ],
   },
 };
