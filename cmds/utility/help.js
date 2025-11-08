@@ -259,7 +259,8 @@ module.exports = {
     const titleText = new TextDisplayBuilder().setContent('# Killua Helper Bot');
 
     const descriptionText = new TextDisplayBuilder().setContent(
-      `> **Welcome to Killua Helper!**\n\n` +
+      `> **Welcome to Killua Helper!**\n` +
+      `![Banner](https://cdn.discordapp.com/attachments/1386127336478478486/1435995797224423474/OPUlKNP.gif?ex=6910a1cd&is=690f504d&hm=92f469aa2e87e371175d16a39ab43478f745aa4251486f4690b0e6ef12b0b7f9&)\n\n` + // 🖼️ ضع رابط صورتك هنا
       `A powerful Discord bot with **advanced moderation**, **verification systems**, **enhanced security features**, **real-time voice management**, **YouTube downloads**, **no-prefix quick commands**, and **comprehensive utility tools**.\n\n` +
       `**Quick Start:** Use the menu below to explore commands by category!\n` +
       `**Voice Commands:** Now with **live real-time data** instead of cached information!\n` +
@@ -353,7 +354,6 @@ module.exports = {
       );
       
       const commandTexts = category.commands.map(cmd => {
-        // Special handling for no-prefix commands
         const displayName = selectedKey === 'noprefix' 
           ? cmd.name 
           : cmd.name.replace('[prefix]', serverPrefix);
