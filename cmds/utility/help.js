@@ -8,6 +8,8 @@ const {
   ButtonStyle,
   ComponentType,
   SeparatorBuilder,
+  // ⬅️ NEW
+  MediaGalleryBuilder,
 } = require('discord.js');
 const fs = require('fs').promises;
 const path = require('path');
@@ -251,22 +253,24 @@ module.exports = {
   async execute(message, args, client, db) {
     const totalLines = await countLines();
     const serverLink = 'https://discord.com/users/774434147921559582'; // Replace with your support server
-    
-    // Get server-specific prefix
     const serverPrefix = message.guild ? await getServerPrefix(message.guild.id) : '+';
 
     // --- Main Help Components ---
     const titleText = new TextDisplayBuilder().setContent('# Killua Helper Bot');
 
+    // (1) النص ديال الترحيب بلا صورة داخلو
     const descriptionText = new TextDisplayBuilder().setContent(
-      `> **Welcome to Killua Helper!**\n` +
-      `![Banner](https://cdn.discordapp.com/attachments/1386127336478478486/1435995797224423474/OPUlKNP.gif?ex=6910a1cd&is=690f504d&hm=92f469aa2e87e371175d16a39ab43478f745aa4251486f4690b0e6ef12b0b7f9&)\n\n` + // 🖼️ ضع رابط صورتك هنا
+      `> **Welcome to Killua Helper!**\n\n` +
       `A powerful Discord bot with **advanced moderation**, **verification systems**, **enhanced security features**, **real-time voice management**, **YouTube downloads**, **no-prefix quick commands**, and **comprehensive utility tools**.\n\n` +
       `**Quick Start:** Use the menu below to explore commands by category!\n` +
       `**Voice Commands:** Now with **live real-time data** instead of cached information!\n` +
       `**Security:** Enhanced protection with advanced threat detection & monitoring!\n` +
       `**No-Prefix:** Quick commands that work without any prefix - just type the command name!`
     );
+
+    // (2) 🖼️ الصورة كـ MediaGallery باش تبان داخل الإمبد
+    const bannerUrl = 'https://your-image-url.example.com/banner.png'; // ← بدّلها برابط الصورة ديالك
+    const mediaGallery = new MediaGalleryBuilder().addItems(m => m.setURL(bannerUrl));
 
     const statsText = new TextDisplayBuilder().setContent(
       `**Bot Overview**\n` +
@@ -283,7 +287,7 @@ module.exports = {
       `**Tip:** Click the menu below to explore commands • Voice commands use **live data** • **No-prefix commands** available • Enhanced **security features** • [Support Server](${serverLink})`
     );
 
-    // --- Interactive Components ---
+    // Interactive Components
     const selectMenuOptions = Object.keys(helpData).map(key => ({
       label: `${helpData[key].emoji} ${helpData[key].label}`,
       description: `${helpData[key].description.substring(0, 50)}...`,
@@ -309,7 +313,7 @@ module.exports = {
     const buttonActionRow = new ActionRowBuilder().addComponents(supportButton, inviteButton);
     const menuActionRow = new ActionRowBuilder().addComponents(selectMenu);
 
-    // Main payload
+    // Main payload — زدنا mediaGallery.toJSON() تحت الـ description
     const mainPayload = {
       flags: MessageFlags.IsComponentsV2,
       components: [
@@ -318,6 +322,7 @@ module.exports = {
           components: [
             titleText.toJSON(),
             descriptionText.toJSON(),
+            mediaGallery.toJSON(),   // ⬅️ الصورة كتظهر هنا داخل الإمبد
             separator.toJSON(),
             statsText.toJSON(),
             separator.toJSON(),
@@ -341,7 +346,6 @@ module.exports = {
       const selectedKey = interaction.values[0];
       const category = helpData[selectedKey];
 
-      // --- Category Help Components ---
       const categoryTitle = new TextDisplayBuilder().setContent(`# ${category.emoji} ${category.label} Commands`);
 
       const categoryDescription = new TextDisplayBuilder().setContent(
@@ -352,11 +356,9 @@ module.exports = {
         (selectedKey === 'voice' ? `\n**Feature:** All voice commands now use **live real-time data** instead of cached information!` : '') +
         (selectedKey === 'noprefix' ? `\n**Feature:** These commands work **instantly** without any prefix - perfect for quick actions!` : '')
       );
-      
+
       const commandTexts = category.commands.map(cmd => {
-        const displayName = selectedKey === 'noprefix' 
-          ? cmd.name 
-          : cmd.name.replace('[prefix]', serverPrefix);
+        const displayName = selectedKey === 'noprefix' ? cmd.name : cmd.name.replace('[prefix]', serverPrefix);
         return new TextDisplayBuilder().setContent(`**\`${displayName}\`**\n${cmd.value}`);
       });
 
@@ -401,6 +403,7 @@ module.exports = {
               components: [
                 titleText.toJSON(),
                 descriptionText.toJSON(),
+                mediaGallery.toJSON(), // نخليو الصورة حتى فالنهاية منين كيتقفل الكوليكتور
                 separator.toJSON(),
                 expiredText.toJSON(),
                 separator.toJSON(),
