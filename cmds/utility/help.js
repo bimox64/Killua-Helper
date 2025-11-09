@@ -269,7 +269,7 @@ module.exports = {
     );
 
     // (2) 🖼️ الصورة كـ MediaGallery باش تبان داخل الإمبد
-    const bannerUrl = 'https://your-image-url.example.com/banner.png'; // ← بدّلها برابط الصورة ديالك
+    const bannerUrl = 'https://cdn.discordapp.com/banners/1386125009549787256/a_20081b509692eef720db93f541992d27.gif?size=4096'; // ← BANNER
     const mediaGallery = new MediaGalleryBuilder().addItems(m => m.setURL(bannerUrl));
 
     const statsText = new TextDisplayBuilder().setContent(
