@@ -57,7 +57,7 @@ async function countLines() {
 const helpData = {
   moderation: {
     label: 'Moderation',
-    emoji: '⚔',
+    emoji: '<:Developer_HAX_5555ff:1405621873991094385>',
     description: 'Advanced moderation with daily limits & role progression',
     color: '•',
     commands: [
