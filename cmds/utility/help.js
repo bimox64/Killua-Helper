@@ -8,7 +8,6 @@ const {
   ButtonStyle,
   ComponentType,
   SeparatorBuilder,
-  // ⬅️ NEW
   MediaGalleryBuilder,
 } = require('discord.js');
 const fs = require('fs').promises;
@@ -44,7 +43,7 @@ async function countLines() {
         }
       }
     } catch {
-      // Directory doesn't exist or can't be read
+      // ignore
     }
   }
 
@@ -52,6 +51,28 @@ async function countLines() {
     await scanDirectory(path.resolve(dir));
   }
   return totalLines;
+}
+
+// ✅ helper باش نحولو الإيموجي (Unicode أو <:name:id>) لفورما ديال select-menu
+function emojiForOption(emojiLike) {
+  if (!emojiLike) return undefined;
+
+  // محاولـة نقرّاو <:name:id> أو <a:name:id> فقط إلا كان id أرقام
+  const match = emojiLike.match(/^<a?:([^:>]+):(\d+)>$/);
+  if (match) {
+    const name = match[1];
+    const id = match[2];
+    const animated = emojiLike.startsWith('<a:');
+    return { id, name, animated };
+  }
+
+  // ⚠️ إلا كان بادئ بـ "<" ولكن ماماتش مع الفورما صح (بحال ID_HNA) → ما نستعملوش
+  if (emojiLike.startsWith('<')) {
+    return undefined;
+  }
+
+  // Unicode emoji
+  return { name: emojiLike };
 }
 
 // --- Command Data with Modern Symbols ---
@@ -78,7 +99,7 @@ const helpData = {
   },
   setup: {
     label: 'Setup',
-    emoji: '⚙',
+    emoji: e('setup') || '⚙',
     description: 'Slash commands for server configuration',
     color: '•',
     commands: [
@@ -95,11 +116,9 @@ const helpData = {
       { name: '/setlogchannel', value: '→ Set general logging channel for server' },
     ],
   },
-
-  // 🆕 NEW CATEGORY: Automation (Autoreply slash commands)
   automation: {
     label: 'Automation',
-    emoji: '🤖',
+    emoji: e('auto') || '🤖',
     description: 'Autoreplies and chat automations (slash commands)',
     color: '•',
     commands: [
@@ -109,10 +128,9 @@ const helpData = {
       { name: '/autoreply toggle [on/off]', value: '→ Enable or disable all autoreplies' },
     ],
   },
-
   verification: {
     label: 'Verification',
-    emoji: '✓',
+    emoji: e('verify') || '✓',
     description: 'Gender-based verification with statistics',
     color: '•',
     commands: [
@@ -125,7 +143,7 @@ const helpData = {
   },
   security: {
     label: 'Security',
-    emoji: '🛡',
+    emoji: e('security') || '🛡',
     description: 'Advanced server security & protection systems',
     color: '•',
     commands: [
@@ -140,7 +158,7 @@ const helpData = {
   },
   utility: {
     label: 'Utility',
-    emoji: '⚡',
+    emoji: e('utility') || '⚡',
     description: 'Server management & utility tools',
     color: '•',
     commands: [
@@ -163,7 +181,7 @@ const helpData = {
   },
   fun: {
     label: 'Fun',
-    emoji: '🎮',
+    emoji: e('fun') || '🎮',
     description: 'Entertainment commands for everyone',
     color: '•',
     commands: [
@@ -178,7 +196,7 @@ const helpData = {
   },
   voice: {
     label: 'Voice',
-    emoji: '🎤',
+    emoji: e('voice') || '🎤',
     description: 'Real-time voice channel management & live statistics',
     color: '•',
     commands: [
@@ -194,13 +212,12 @@ const helpData = {
       { name: '[prefix]activity [on/off]', value: '→ **Voice activity** - Enable/disable activity features in voice channel (Manage Channels)' },
       { name: '[prefix]cam [on/off]', value: '→ **Voice camera** - Enable/disable camera features in voice channel (Manage Channels)' },
       { name: '[prefix]sb [on/off]', value: '→ **Voice soundboard** - Enable/disable soundboard features in voice channel (Manage Channels)' },
-      // 24/7
       { name: '[prefix]247 [on/off] [channel]', value: '→ **24/7 Voice Stay** - Keep the bot connected in a voice channel permanently (auto reconnect)' },
     ],
   },
   noprefix: {
     label: 'No-Prefix',
-    emoji: '⚡',
+    emoji: e('noprefix') || '⚡',
     description: 'Quick commands that work without any prefix',
     color: '•',
     commands: [
@@ -212,8 +229,6 @@ const helpData = {
       { name: 'userinfo [user]', value: '→ Alias for user command' },
       { name: 'u [user]', value: '→ Short alias for user command' },
       { name: 'ms77 [amount]', value: '→ Bulk delete messages (Admin/Manage Messages only)' },
-
-      // 🆕 Added noprefix utilities you requested
       { name: 'aji [@user|userID]', value: '→ Move a specific user to your current voice channel' },
       { name: 'sir [@user|userID] [#voice|channelID]', value: '→ Move a specific user to a specific voice channel' },
       { name: 'ajiw [#voice|channelID]', value: '→ Move **all members** from your voice to the target channel (moveall)' },
@@ -237,9 +252,9 @@ async function getServerPrefix(guildId) {
       (err, row) => {
         if (err) {
           console.error('Error getting server prefix:', err);
-          resolve('+'); // Default prefix
+          resolve('+');
         } else {
-          resolve(row ? row.prefix : '+'); // Default prefix if not set
+          resolve(row ? row.prefix : '+');
         }
         db.close();
       }
@@ -253,13 +268,13 @@ module.exports = {
   description: 'Show interactive bot help menu with categories',
   async execute(message, args, client, db) {
     const totalLines = await countLines();
-    const serverLink = 'https://discord.com/users/774434147921559582'; // Replace with your support server
+    const serverLink = 'https://discord.com/users/774434147921559582';
     const serverPrefix = message.guild ? await getServerPrefix(message.guild.id) : '+';
 
-    // --- Main Help Components ---
-    const titleText = new TextDisplayBuilder().setContent('# Killua Helper Bot');
+    const titleText = new TextDisplayBuilder().setContent(
+      `# ${e('killua') || ''} Killua Helper Bot`
+    );
 
-    // (1) النص ديال الترحيب بلا صورة داخلو
     const descriptionText = new TextDisplayBuilder().setContent(
       `> **Welcome to Killua Helper!**\n\n` +
       `A powerful Discord bot with **advanced moderation**, **verification systems**, **enhanced security features**, **real-time voice management**, **YouTube downloads**, **no-prefix quick commands**, and **comprehensive utility tools**.\n\n` +
@@ -269,9 +284,17 @@ module.exports = {
       `**No-Prefix:** Quick commands that work without any prefix - just type the command name!`
     );
 
-    // (2) 🖼️ الصورة كـ MediaGallery باش تبان داخل الإمبد
-    const bannerUrl = 'https://cdn.discordapp.com/banners/1386125009549787256/a_20081b509692eef720db93f541992d27.gif?size=4096'; // ← BANNER
-    const mediaGallery = new MediaGalleryBuilder().addItems(m => m.setURL(bannerUrl));
+    const bannerUrl = 'https://cdn.discordapp.com/banners/1386125009549787256/a_20081b509692eef720db93f541992d27.gif?size=4096';
+
+    let mediaGalleryJSON = null;
+    if (typeof MediaGalleryBuilder === 'function') {
+      try {
+        const gallery = new MediaGalleryBuilder().addItems(m => m.setURL(bannerUrl));
+        mediaGalleryJSON = gallery.toJSON();
+      } catch {
+        mediaGalleryJSON = null;
+      }
+    }
 
     const statsText = new TextDisplayBuilder().setContent(
       `**Bot Overview**\n` +
@@ -288,12 +311,15 @@ module.exports = {
       `**Tip:** Click the menu below to explore commands • Voice commands use **live data** • **No-prefix commands** available • Enhanced **security features** • [Support Server](${serverLink})`
     );
 
-    // Interactive Components
-    const selectMenuOptions = Object.keys(helpData).map(key => ({
-      label: `${helpData[key].emoji} ${helpData[key].label}`,
-      description: `${helpData[key].description.substring(0, 50)}...`,
-      value: key,
-    }));
+    const selectMenuOptions = Object.keys(helpData).map(key => {
+      const cat = helpData[key];
+      return {
+        label: cat.label,
+        description: `${cat.description.substring(0, 50)}...`,
+        value: key,
+        emoji: emojiForOption(cat.emoji),
+      };
+    });
 
     const selectMenu = new StringSelectMenuBuilder()
       .setCustomId('help-category-select')
@@ -314,23 +340,30 @@ module.exports = {
     const buttonActionRow = new ActionRowBuilder().addComponents(supportButton, inviteButton);
     const menuActionRow = new ActionRowBuilder().addComponents(selectMenu);
 
-    // Main payload — زدنا mediaGallery.toJSON() تحت الـ description
+    const mainComponents = [
+      titleText.toJSON(),
+      descriptionText.toJSON(),
+    ];
+
+    if (mediaGalleryJSON) {
+      mainComponents.push(mediaGalleryJSON);
+    }
+
+    mainComponents.push(
+      separator.toJSON(),
+      statsText.toJSON(),
+      separator.toJSON(),
+      menuActionRow.toJSON(),
+      buttonActionRow.toJSON(),
+      footerText.toJSON(),
+    );
+
     const mainPayload = {
       flags: MessageFlags.IsComponentsV2,
       components: [
         {
-          type: 17, // Container
-          components: [
-            titleText.toJSON(),
-            descriptionText.toJSON(),
-            mediaGallery.toJSON(),   // ⬅️ الصورة كتظهر هنا داخل الإمبد
-            separator.toJSON(),
-            statsText.toJSON(),
-            separator.toJSON(),
-            menuActionRow.toJSON(),
-            buttonActionRow.toJSON(),
-            footerText.toJSON(),
-          ],
+          type: 17,
+          components: mainComponents,
         },
       ],
     };
@@ -339,7 +372,7 @@ module.exports = {
 
     const collector = sentMessage.createMessageComponentCollector({
       componentType: ComponentType.StringSelect,
-      time: 300000, // 5 minutes
+      time: 300000,
       filter: i => i.user.id === message.author.id,
     });
 
@@ -347,19 +380,29 @@ module.exports = {
       const selectedKey = interaction.values[0];
       const category = helpData[selectedKey];
 
-      const categoryTitle = new TextDisplayBuilder().setContent(`# ${category.emoji} ${category.label} Commands`);
+      const categoryTitle = new TextDisplayBuilder().setContent(
+        `# ${category.emoji} ${category.label} Commands`
+      );
 
       const categoryDescription = new TextDisplayBuilder().setContent(
         `> **${category.description}**\n\n` +
         `**Category:** ${category.label}\n` +
         `**Commands:** ${category.commands.length} available\n` +
-        `**Usage:** ${selectedKey === 'noprefix' ? 'No prefix needed - just type the command name!' : `Use \`${serverPrefix}\` prefix for all commands`}` +
-        (selectedKey === 'voice' ? `\n**Feature:** All voice commands now use **live real-time data** instead of cached information!` : '') +
-        (selectedKey === 'noprefix' ? `\n**Feature:** These commands work **instantly** without any prefix - perfect for quick actions!` : '')
+        `**Usage:** ${selectedKey === 'noprefix'
+          ? 'No prefix needed - just type the command name!'
+          : `Use \`${serverPrefix}\` prefix for all commands`}` +
+        (selectedKey === 'voice'
+          ? `\n**Feature:** All voice commands now use **live real-time data** instead of cached information!`
+          : '') +
+        (selectedKey === 'noprefix'
+          ? `\n**Feature:** These commands work **instantly** without any prefix - perfect for quick actions!`
+          : '')
       );
 
       const commandTexts = category.commands.map(cmd => {
-        const displayName = selectedKey === 'noprefix' ? cmd.name : cmd.name.replace('[prefix]', serverPrefix);
+        const displayName = selectedKey === 'noprefix'
+          ? cmd.name
+          : cmd.name.replace('[prefix]', serverPrefix);
         return new TextDisplayBuilder().setContent(`**\`${displayName}\`**\n${cmd.value}`);
       });
 
@@ -371,7 +414,7 @@ module.exports = {
         flags: MessageFlags.IsComponentsV2,
         components: [
           {
-            type: 17, // Container
+            type: 17,
             components: [
               categoryTitle.toJSON(),
               categoryDescription.toJSON(),
@@ -391,30 +434,41 @@ module.exports = {
 
     collector.on('end', async () => {
       try {
-        const disabledMenuActionRow = new ActionRowBuilder().addComponents(selectMenu.setDisabled(true));
+        const disabledMenuActionRow = new ActionRowBuilder().addComponents(
+          selectMenu.setDisabled(true)
+        );
         const expiredText = new TextDisplayBuilder().setContent(
           `**Help menu expired**\n\nUse \`${serverPrefix}help\` again to view the interactive help menu.`
+        );
+
+        const finalComponents = [
+          titleText.toJSON(),
+          descriptionText.toJSON(),
+        ];
+
+        if (mediaGalleryJSON) {
+          finalComponents.push(mediaGalleryJSON);
+        }
+
+        finalComponents.push(
+          separator.toJSON(),
+          expiredText.toJSON(),
+          separator.toJSON(),
+          disabledMenuActionRow.toJSON(),
+          buttonActionRow.toJSON(),
+          footerText.toJSON(),
         );
 
         const finalPayload = {
           flags: MessageFlags.IsComponentsV2,
           components: [
             {
-              type: 17, // Container
-              components: [
-                titleText.toJSON(),
-                descriptionText.toJSON(),
-                mediaGallery.toJSON(), // نخليو الصورة حتى فالنهاية منين كيتقفل الكوليكتور
-                separator.toJSON(),
-                expiredText.toJSON(),
-                separator.toJSON(),
-                disabledMenuActionRow.toJSON(),
-                buttonActionRow.toJSON(),
-                footerText.toJSON(),
-              ],
+              type: 17,
+              components: finalComponents,
             },
           ],
         };
+
         await sentMessage.edit(finalPayload);
       } catch (error) {
         console.error('Failed to disable help menu:', error);
