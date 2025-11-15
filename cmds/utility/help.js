@@ -53,6 +53,23 @@ async function countLines() {
   return totalLines;
 }
 
+// ✅ helper باش نحولو الإيموجي (Unicode أو <:name:id>) للفورما لي كيقبل select menu
+function emojiForOption(emojiLike) {
+  if (!emojiLike) return undefined;
+
+  // <:name:id> أو <a:name:id>
+  const match = emojiLike.match(/^<a?:([^:>]+):(\d+)>$/);
+  if (match) {
+    const name = match[1];
+    const id = match[2];
+    const animated = emojiLike.startsWith('<a:');
+    return { id, name, animated };
+  }
+
+  // Unicode emoji (🔥✨⚔ ..)
+  return { name: emojiLike };
+}
+
 // --- Command Data with Modern Symbols ---
 const helpData = {
   moderation: {
@@ -95,7 +112,6 @@ const helpData = {
     ],
   },
 
-  // Automation (Autoreply slash commands)
   automation: {
     label: 'Automation',
     emoji: e('auto') || '🤖',
@@ -233,9 +249,9 @@ async function getServerPrefix(guildId) {
       (err, row) => {
         if (err) {
           console.error('Error getting server prefix:', err);
-          resolve('+'); // Default prefix
+          resolve('+');
         } else {
-          resolve(row ? row.prefix : '+'); // Default prefix if not set
+          resolve(row ? row.prefix : '+');
         }
         db.close();
       }
@@ -283,11 +299,16 @@ module.exports = {
       `**Tip:** Click the menu below to explore commands • Voice commands use **live data** • **No-prefix commands** available • Enhanced **security features** • [Support Server](${serverLink})`
     );
 
-    const selectMenuOptions = Object.keys(helpData).map(key => ({
-      label: `${helpData[key].emoji} ${helpData[key].label}`,
-      description: `${helpData[key].description.substring(0, 50)}...`,
-      value: key,
-    }));
+    // ✅ هنا صلحنا selectMenuOptions
+    const selectMenuOptions = Object.keys(helpData).map(key => {
+      const cat = helpData[key];
+      return {
+        label: cat.label, // بلا <:emoji:id>
+        description: `${cat.description.substring(0, 50)}...`,
+        value: key,
+        emoji: emojiForOption(cat.emoji), // نخدمو الإيموجي فالحقل الخاص ديالو
+      };
+    });
 
     const selectMenu = new StringSelectMenuBuilder()
       .setCustomId('help-category-select')
@@ -341,7 +362,7 @@ module.exports = {
       const category = helpData[selectedKey];
 
       const categoryTitle = new TextDisplayBuilder().setContent(
-        `# ${helpData[selectedKey].emoji} ${category.label} Commands`
+        `# ${category.emoji} ${category.label} Commands`
       );
 
       const categoryDescription = new TextDisplayBuilder().setContent(
