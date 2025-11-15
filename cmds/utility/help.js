@@ -8,7 +8,7 @@ const {
   ButtonStyle,
   ComponentType,
   SeparatorBuilder,
-  MediaGalleryBuilder,
+  MediaGalleryBuilder, // غادي يكون ممكن undefined فبعض النسخ
 } = require('discord.js');
 const fs = require('fs').promises;
 const path = require('path');
@@ -43,7 +43,7 @@ async function countLines() {
         }
       }
     } catch {
-      // Directory doesn't exist or can't be read
+      // ignore
     }
   }
 
@@ -53,7 +53,7 @@ async function countLines() {
   return totalLines;
 }
 
-// ✅ helper باش نحولو الإيموجي (Unicode أو <:name:id>) للفورما لي كيقبل select menu
+// ✅ helper باش نحولو الإيموجي (Unicode أو <:name:id>) لفورما ديال select-menu
 function emojiForOption(emojiLike) {
   if (!emojiLike) return undefined;
 
@@ -66,7 +66,7 @@ function emojiForOption(emojiLike) {
     return { id, name, animated };
   }
 
-  // Unicode emoji (🔥✨⚔ ..)
+  // Unicode emoji
   return { name: emojiLike };
 }
 
@@ -111,7 +111,6 @@ const helpData = {
       { name: '/setlogchannel', value: '→ Set general logging channel for server' },
     ],
   },
-
   automation: {
     label: 'Automation',
     emoji: e('auto') || '🤖',
@@ -124,7 +123,6 @@ const helpData = {
       { name: '/autoreply toggle [on/off]', value: '→ Enable or disable all autoreplies' },
     ],
   },
-
   verification: {
     label: 'Verification',
     emoji: e('verify') || '✓',
@@ -282,7 +280,17 @@ module.exports = {
     );
 
     const bannerUrl = 'https://cdn.discordapp.com/banners/1386125009549787256/a_20081b509692eef720db93f541992d27.gif?size=4096';
-    const mediaGallery = new MediaGalleryBuilder().addItems(m => m.setURL(bannerUrl));
+
+    // ✅ نحاولو نستعملو MediaGalleryBuilder غير إلا كان كاين
+    let mediaGalleryJSON = null;
+    if (typeof MediaGalleryBuilder === 'function') {
+      try {
+        const gallery = new MediaGalleryBuilder().addItems(m => m.setURL(bannerUrl));
+        mediaGalleryJSON = gallery.toJSON();
+      } catch {
+        mediaGalleryJSON = null;
+      }
+    }
 
     const statsText = new TextDisplayBuilder().setContent(
       `**Bot Overview**\n` +
@@ -299,14 +307,13 @@ module.exports = {
       `**Tip:** Click the menu below to explore commands • Voice commands use **live data** • **No-prefix commands** available • Enhanced **security features** • [Support Server](${serverLink})`
     );
 
-    // ✅ هنا صلحنا selectMenuOptions
     const selectMenuOptions = Object.keys(helpData).map(key => {
       const cat = helpData[key];
       return {
-        label: cat.label, // بلا <:emoji:id>
+        label: cat.label,
         description: `${cat.description.substring(0, 50)}...`,
         value: key,
-        emoji: emojiForOption(cat.emoji), // نخدمو الإيموجي فالحقل الخاص ديالو
+        emoji: emojiForOption(cat.emoji),
       };
     });
 
@@ -329,22 +336,30 @@ module.exports = {
     const buttonActionRow = new ActionRowBuilder().addComponents(supportButton, inviteButton);
     const menuActionRow = new ActionRowBuilder().addComponents(selectMenu);
 
+    const mainComponents = [
+      titleText.toJSON(),
+      descriptionText.toJSON(),
+    ];
+
+    if (mediaGalleryJSON) {
+      mainComponents.push(mediaGalleryJSON);
+    }
+
+    mainComponents.push(
+      separator.toJSON(),
+      statsText.toJSON(),
+      separator.toJSON(),
+      menuActionRow.toJSON(),
+      buttonActionRow.toJSON(),
+      footerText.toJSON(),
+    );
+
     const mainPayload = {
       flags: MessageFlags.IsComponentsV2,
       components: [
         {
           type: 17,
-          components: [
-            titleText.toJSON(),
-            descriptionText.toJSON(),
-            mediaGallery.toJSON(),
-            separator.toJSON(),
-            statsText.toJSON(),
-            separator.toJSON(),
-            menuActionRow.toJSON(),
-            buttonActionRow.toJSON(),
-            footerText.toJSON(),
-          ],
+          components: mainComponents,
         },
       ],
     };
@@ -422,25 +437,34 @@ module.exports = {
           `**Help menu expired**\n\nUse \`${serverPrefix}help\` again to view the interactive help menu.`
         );
 
+        const finalComponents = [
+          titleText.toJSON(),
+          descriptionText.toJSON(),
+        ];
+
+        if (mediaGalleryJSON) {
+          finalComponents.push(mediaGalleryJSON);
+        }
+
+        finalComponents.push(
+          separator.toJSON(),
+          expiredText.toJSON(),
+          separator.toJSON(),
+          disabledMenuActionRow.toJSON(),
+          buttonActionRow.toJSON(),
+          footerText.toJSON(),
+        );
+
         const finalPayload = {
           flags: MessageFlags.IsComponentsV2,
           components: [
             {
               type: 17,
-              components: [
-                titleText.toJSON(),
-                descriptionText.toJSON(),
-                mediaGallery.toJSON(),
-                separator.toJSON(),
-                expiredText.toJSON(),
-                separator.toJSON(),
-                disabledMenuActionRow.toJSON(),
-                buttonActionRow.toJSON(),
-                footerText.toJSON(),
-              ],
+              components: finalComponents,
             },
           ],
         };
+
         await sentMessage.edit(finalPayload);
       } catch (error) {
         console.error('Failed to disable help menu:', error);
