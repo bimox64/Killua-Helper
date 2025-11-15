@@ -17,7 +17,7 @@ const emojiMap = new Collection();
  */
 
 emojiMap.set('killua', '<:killua1:ID_HNA>');
-emojiMap.set('mod', '<:mod_shield:ID_HNA>');
+emojiMap.set('mod', '<:Developer_HAX_5555ff:1405621873991094385>');
 emojiMap.set('setup', '<:setup_icon:ID_HNA>');
 emojiMap.set('auto', '<:auto_icon:ID_HNA>');
 emojiMap.set('verify', '<:verify_icon:ID_HNA>');
