@@ -16,16 +16,16 @@ const emojiMap = new Collection();
  * - نسخو كامل وحطّو فالبلاصة ديال ID_HNA
  */
 
-emojiMap.set('killua', '<:killua1:ID_HNA>');
-emojiMap.set('mod', '<:Developer_HAX_5555ff:1405621873991094385>');
-emojiMap.set('setup', '<:setup_icon:ID_HNA>');
-emojiMap.set('auto', '<:auto_icon:ID_HNA>');
-emojiMap.set('verify', '<:verify_icon:ID_HNA>');
-emojiMap.set('security', '<:security_icon:ID_HNA>');
-emojiMap.set('utility', '<:utility_icon:ID_HNA>');
-emojiMap.set('fun', '<:fun_icon:ID_HNA>');
-emojiMap.set('voice', '<:voice_icon:ID_HNA>');
-emojiMap.set('noprefix', '<:flash_icon:ID_HNA>');
+emojiMap.set('killua', '<:support:1439337826838646924>');
+emojiMap.set('mod', '<:leader:1439336337311404184>');
+emojiMap.set('setup', '<:settings:1439336348581363874>');
+emojiMap.set('auto', '<:robotic:1439336345028923667>');
+emojiMap.set('verify', '<:verify:1439336357452316845>');
+emojiMap.set('security', '<:shield:1439336351987142907>');
+emojiMap.set('utility', '<:wrench:1439336364297556079>');
+emojiMap.set('fun', '<:confetti:1439336330298523961>');
+emojiMap.set('voice', '<:voiceassistant:1439336361038450939>');
+emojiMap.set('noprefix', '<:utilities:1439336354818429081>');
 
 
 /**
