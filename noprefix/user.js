@@ -7,7 +7,7 @@ const {
   
   module.exports = {
     name: 'user',
-    aliases: ['userinfo', 'u'],
+    aliases: ['userinfo', 'user'],
     description: 'Displays detailed info about a user in this server.',
     async execute(message, args, client) {
       let member;
