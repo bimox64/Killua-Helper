@@ -1,5 +1,5 @@
 // cmds/moderation/permban.js
-const { EmbedBuilder } = require('discord.js');
+const { EmbedBuilder, PermissionsBitField } = require('discord.js');
 
 module.exports = {
     name: 'permban',
@@ -9,37 +9,72 @@ module.exports = {
 
     async execute(message, args, client, db) {
 
-        if (!message.member.permissions.has('BanMembers')) {
-            return message.reply('❌ ليس لديك صلاحية Ban Members');
+        // ⛔ تحقق من الصلاحيات
+        if (!message.member.permissions.has(PermissionsBitField.Flags.BanMembers)) {
+            return message.reply('❌ ليس لديك صلاحية **Ban Members**.');
         }
 
         const target = args[0];
         if (!target) {
-            return message.reply('❌ **عفاك دخل user أو ID**');
+            return message.reply('❌ **عفاك دخل user أو ID**\nاستعمال: `permban <user|id> [reason]`');
         }
+
+        // نخرّجو ID نقي (من mention أو raw id)
+        const userId = target.replace(/[<@!>]/g, '');
 
         const reason = args.slice(1).join(" ") || "No reason provided";
 
-        // Ban the user
+        let banSuccess = false;
+
+        // 🧨 نحاول ندير BAN (ولكن حتى إلا فشل غادي نكمل للإضافة فـ perma_bans)
         try {
-            await message.guild.members.ban(target, { reason: `Permanent Ban: ${reason}` });
+            await message.guild.members.ban(userId, {
+                reason: `Permanent Ban: ${reason}`
+            });
+            banSuccess = true;
         } catch (err) {
-            return message.reply('❌ ماقدرتش نبّانيو. ممكن ما لقيتوش فالسيرفر.');
+            // ما نرجعوش الرد من هنا، غير نسجلو فـ banSuccess بلي فشل
+            console.warn(`[permban] Failed to ban ${userId} in guild ${message.guild.id}:`, err.message);
         }
 
-        // Add to perma_bans DB
+        // 📝 نضيفو/نحدّثو السطر فـ جدول perma_bans
         db.run(
-            `INSERT OR IGNORE INTO perma_bans (guild_id, user_id, reason)
-             VALUES (?, ?, ?)`,
-            [message.guild.id, target.replace(/[<@!>]/g, ''), reason]
+            `
+            INSERT INTO perma_bans (guild_id, user_id, reason)
+            VALUES (?, ?, ?)
+            ON CONFLICT(guild_id, user_id)
+            DO UPDATE SET reason = excluded.reason
+            `,
+            [message.guild.id, userId, reason],
+            (err) => {
+                if (err) {
+                    console.error('[permban] DB error while inserting perma_bans:', err);
+                }
+            }
         );
 
+        // 🧾 EMBED ديال الرد
         const embed = new EmbedBuilder()
             .setColor('#ff0000')
-            .setTitle('🔨 Permanent Ban Applied')
-            .setDescription(`**User:** <@${target.replace(/[<@!>]/g, '')}>\n**Reason:** ${reason}`)
-            .addFields({ name: 'Status', value: 'Added to auto-reban watchlist' })
-            .setFooter({ text: 'Killua Protection System' });
+            .setTitle('🔨 Permanent Ban Watchlist')
+            .setDescription(
+                `**User:** <@${userId}> \`(${userId})\`\n` +
+                `**Reason:** ${reason}`
+            )
+            .addFields(
+                {
+                    name: 'Ban Status',
+                    value: banSuccess
+                        ? '✅ User has been **banned now**.'
+                        : '⚠️ ماقدرتش ندير BAN دابا (ممكن راه مباند من قبل أو ما بقاش فالسيرفر).\nولكن راه تزاد فـ **لائحة permban** ✅'
+                },
+                {
+                    name: 'Watchlist',
+                    value: '🛡 هذا المستخدم الآن تحت **مراقبة البوت**.\nإلى تحيد عليه البان، البوت غادي يرجّع ليه البان أوتوماتيكياً.'
+                }
+            )
+            .setFooter({ text: 'Killua Permanent Ban System' })
+            .setTimestamp();
 
         return message.reply({ embeds: [embed] });
     }
