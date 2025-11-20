@@ -50,7 +50,7 @@ module.exports = {
         guild.memberCount - guild.members.cache.filter(m => m.user.bot).size;
 
       // عدد البوسترز
-      const boostersCount = guild.members.cache.filter(m => m.premiumSince).size;
+      const totalBoosts = guild.premiumSubscriptionCount ?? 0;
 
       // نص جميل فالامبد بحال الكرويات اللي فالصورة
       const statsText =
@@ -59,7 +59,7 @@ module.exports = {
         `🧑‍🤝‍🧑 **Members:** \`${totalMembers.toLocaleString()}\`\n` +
         `🟢 **Online:** \`${totalOnline.toLocaleString()}\`\n` +
         `🔊 **In Voice:** \`${totalMembersInVoice.toLocaleString()}\`\n` +
-        `💎 **Boosters:** \`${boostersCount.toLocaleString()}\``;
+        `💎 **Boosts:** \`${totalBoosts.toLocaleString()}\``;
 
       const statsDisplay = new TextDisplayBuilder().setContent(statsText);
       const container = new ContainerBuilder().addTextDisplayComponents(statsDisplay);
