@@ -1,9 +1,9 @@
 const { 
-  ContainerBuilder, 
-  TextDisplayBuilder, 
-  MessageFlags, 
-  PermissionsBitField, 
-  ChannelType 
+  ContainerBuilder,
+  TextDisplayBuilder,
+  MessageFlags,
+  PermissionsBitField,
+  ChannelType
 } = require('discord.js');
 
 module.exports = {
@@ -11,59 +11,67 @@ module.exports = {
   aliases: ['voicestats', 'voicestat', 'vstats'],
   description: 'Show voice and server statistics. Requires View Channels permission.',
   async execute(message, args, client, db) {
-    const sendReply = (desc, isError = false) => {
-      const prefix = isError ? '❌' : '✅';
-      const text = new TextDisplayBuilder().setContent(`${prefix} ${desc}`);
-      const container = new ContainerBuilder().addTextDisplayComponents(text);
-      return message.reply({ flags: MessageFlags.IsComponentsV2, components: [container] });
+
+    const sendError = (desc) => {
+      const text = new TextDisplayBuilder().setContent(`❌ ${desc}`);
+      const c = new ContainerBuilder().addTextDisplayComponents(text);
+      return message.reply({ flags: MessageFlags.IsComponentsV2, components: [c] });
     };
 
     if (!message.guild) {
-      return sendReply('This command can only be used in a server.', true);
+      return sendError('This command can only be used in a server.');
     }
 
     if (
       !message.member.permissions.has(PermissionsBitField.Flags.ViewChannel) &&
       !message.member.permissions.has(PermissionsBitField.Flags.Administrator)
     ) {
-      return sendReply('You need **View Channels** permission to use this command.', true);
+      return sendError('You need **View Channels** permission to use this command.');
     }
 
     try {
       const guild = message.guild;
 
-      // Force refresh guild data to get live stats
+      // نتأكد عندنا داتا طازة
       await guild.fetch();
 
-      // Get members in voice channels
-      const membersInVoice = guild.members.cache.filter(m => m.voice.channel);
+      // الناس اللي فالصوت
+      const membersInVoice = guild.members.cache.filter(m => m.voice?.channel);
       const totalMembersInVoice = membersInVoice.size;
 
-      // Get online members (non-bots)
+      // الناس online (ماشي بوتات)
       const onlineMembers = guild.members.cache.filter(
-        m => !m.user.bot && m.presence?.status !== 'offline'
+        m => !m.user.bot && m.presence?.status && m.presence.status !== 'offline'
       );
-      const totalOnlineMembers = onlineMembers.size;
+      const totalOnline = onlineMembers.size;
 
-      // Total members (non-bots)
-      const totalMembers = guild.memberCount - guild.members.cache.filter(m => m.user.bot).size;
+      // جميع الأعضاء (بدون بوتات)
+      const totalMembers =
+        guild.memberCount - guild.members.cache.filter(m => m.user.bot).size;
 
-      const serverName = guild.name;
+      // عدد البوسترز
+      const boostersCount = guild.members.cache.filter(m => m.premiumSince).size;
 
-      // Keep title, transparent look, and your format
-      const statsText = 
-        `## ${serverName} stats\n` +
-        `All members : ${totalMembers.toLocaleString()}\n` +
-        `Online members : ${totalOnlineMembers.toLocaleString()}\n` +
-        `In voice : ${totalMembersInVoice.toLocaleString()}`;
+      // نص جميل فالامبد بحال الكرويات اللي فالصورة
+      const statsText =
+        `## ${guild.name} statistics\n` +
+        `\n` +
+        `🧑‍🤝‍🧑 **Members:** \`${totalMembers.toLocaleString()}\`\n` +
+        `🟢 **Online:** \`${totalOnline.toLocaleString()}\`\n` +
+        `🔊 **In Voice:** \`${totalMembersInVoice.toLocaleString()}\`\n` +
+        `💎 **Boosters:** \`${boostersCount.toLocaleString()}\``;
 
       const statsDisplay = new TextDisplayBuilder().setContent(statsText);
       const container = new ContainerBuilder().addTextDisplayComponents(statsDisplay);
-      return message.reply({ flags: MessageFlags.IsComponentsV2, components: [container] });
+
+      return message.reply({
+        flags: MessageFlags.IsComponentsV2,
+        components: [container],
+      });
 
     } catch (error) {
       console.error('Error getting voice stats:', error);
-      return sendReply('Failed to get voice statistics. Please try again.', true);
+      return sendError('Failed to get voice statistics. Please try again.');
     }
   },
 };
