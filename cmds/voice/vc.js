@@ -63,7 +63,7 @@ module.exports = {
       const statsText = 
         `## ${serverName} stats\n` +
         `All members : ${totalMembers.toLocaleString()}\n` +
-        `Online members : ${totalOnlineMembers.toLocaleString()}\n` +
+        `Online members : ${totalOnline.toLocaleString()}\`\n` +
         `In voice : ${totalMembersInVoice.toLocaleString()}\n\n` +
         cardsBlock; // 👈 البلوك لي كيعطي شكل الكاردات بحال الصورة
 
