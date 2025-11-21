@@ -60,9 +60,9 @@ module.exports = {
       // 🧾 النص القديم + UI ديال الكاردات فالسفل
       const cardsBlock =
         '```ini\n' +
-       `[ 👥 Members : ${totalMembers.toLocaleString()} ]\n` +   
-       `[ 🔊 In Voice : ${totalMembersInVoice.toLocaleString()} ]\n` +
-       `[ 💎 Boosts  : ${boostCount.toLocaleString()} ]\n` +
+       `[ <:member:1441220597005942945> Members : ${totalMembers.toLocaleString()} ]\n` +   
+       `[ <:colorized_voice_locked:1441221021029109912> In Voice : ${totalMembersInVoice.toLocaleString()} ]\n` +
+       `[ <a:boost:1441219900663140476> Boosts  : ${boostCount.toLocaleString()} ]\n` +
         '```';
 
       const statsText = 
