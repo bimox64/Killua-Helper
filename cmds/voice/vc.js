@@ -32,28 +32,32 @@ module.exports = {
     try {
       const guild = message.guild;
 
-      // Force refresh guild data to get live stats
-      await guild.fetch();
+      // 🔄 نحدّث معلومات السيرفر و الميمبرز باش الإحصائيات تكون LIVE
+      await guild.fetch().catch(() => null);
+      await guild.members.fetch().catch(() => null);
 
-      // Get members in voice channels
+      // 👂 الناس لي فالغرف الصوتية (بوتات + ناس)
       const membersInVoice = guild.members.cache.filter(m => m.voice.channel);
       const totalMembersInVoice = membersInVoice.size;
 
-      // Get online members (non-bots)
+      // 🟢 الأعضاء الأونلاين (بلا بوتات) مع تحقق حقيقي من presence
       const onlineMembers = guild.members.cache.filter(
-        m => !m.user.bot && m.presence?.status !== 'offline'
+        m =>
+          !m.user.bot &&
+          m.presence &&                      // خاص presence تكون موجودة
+          m.presence.status !== 'offline'    // ومشي offline
       );
       const totalOnlineMembers = onlineMembers.size;
 
-      // Total members (non-bots)
-      const totalMembers = guild.memberCount - guild.members.cache.filter(m => m.user.bot).size;
+      // 👥 الميمبرز كاملين فالسيرفر (مع البوتات)
+      const totalMembers = guild.memberCount;
 
-      // Boosts
+      // 💎 عدد البوستات (boosts)
       const boostCount = guild.premiumSubscriptionCount || 0;
 
       const serverName = guild.name;
 
-      // ✅ نفس النص القديم + UI احترافي فـ الأسفل
+      // 🧾 النص القديم + UI ديال الكاردات فالسفل
       const cardsBlock =
         '```ini\n' +
         `[ 👥 Members : ${totalMembers.toLocaleString()} ]   [ 🔊 In Voice : ${totalMembersInVoice.toLocaleString()} ]\n` +
@@ -63,9 +67,9 @@ module.exports = {
       const statsText = 
         `## ${serverName} stats\n` +
         `All members : ${totalMembers.toLocaleString()}\n` +
-        `Online members : ${totalOnline.toLocaleString()}\`\n` +
+        `Online members : ${totalOnlineMembers.toLocaleString()}\n` +
         `In voice : ${totalMembersInVoice.toLocaleString()}\n\n` +
-        cardsBlock; // 👈 البلوك لي كيعطي شكل الكاردات بحال الصورة
+        cardsBlock;
 
       const statsDisplay = new TextDisplayBuilder().setContent(statsText);
       const container = new ContainerBuilder().addTextDisplayComponents(statsDisplay);
