@@ -5,6 +5,7 @@ const {
   PermissionsBitField, 
   ChannelType 
 } = require('discord.js');
+const { e } = require('../../utils/emoji');
 
 module.exports = {
   name: 'vc',
