@@ -7,7 +7,7 @@ const {
 
 module.exports = {
   name: 'avatar',
-  aliases: ['a'],
+  aliases: ['av'],
   description: 'Displays a user\'s global and server avatar (if available) in V2 container format.',
   async execute(message, args, client) {
     let user;
