@@ -15,7 +15,7 @@ function sendTemp(message, desc, color = 0x2b2d31) {
 }
 
 module.exports = {
-  name: "skto",
+  name: "sktooo",
   aliases: [],
   description: "Server-mute everyone in your current voice channel.",
   async execute(message) {
